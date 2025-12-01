@@ -29,18 +29,40 @@ class ProgramaHelper {
     }
     
     /**
-     * Obtener prefijo para emails (basado en nombre del programa)
-     * Ejemplo: "Ingeniería en Software" → "soft"
+     * Generar username para Moodle
+     * Formato: {nombre}.{apellido}
+     * Ejemplo: "Patricia Jiménez Ortiz" → "patricia.jimenez"
      */
-    public static function getPrefijoDominioDesdePrograma($nombre_programa) {
-        // Convertir a minúsculas y remover espacios
-        $dominio = strtolower(trim($nombre_programa));
-        $dominio = str_replace([' ', 'á', 'é', 'í', 'ó', 'ú', 'ñ'], ['', 'a', 'e', 'i', 'o', 'u', 'n'], $dominio);
-        // Tomar primeros 4 caracteres o toda la palabra
-        $dominio = preg_replace('/[^a-z0-9]/', '', $dominio);
-        // Limitar a 10 caracteres
-        $dominio = substr($dominio, 0, 10);
-        return $dominio;
+    public static function generarUsernameMoodle($nombre_completo) {
+        $partes = explode(' ', trim($nombre_completo));
+        
+        if (count($partes) >= 2) {
+            // Usar primer nombre y primer apellido
+            $nombre = strtolower($partes[0]);
+            $apellido = strtolower($partes[1]);
+        } else {
+            // Si solo hay una palabra, usarla completa
+            $nombre = strtolower($partes[0]);
+            $apellido = '';
+        }
+        
+        // Remover acentos
+        $nombre = str_replace(['á', 'é', 'í', 'ó', 'ú', 'ñ'], ['a', 'e', 'i', 'o', 'u', 'n'], $nombre);
+        $apellido = str_replace(['á', 'é', 'í', 'ó', 'ú', 'ñ'], ['a', 'e', 'i', 'o', 'u', 'n'], $apellido);
+        
+        // Remover caracteres especiales
+        $nombre = preg_replace('/[^a-z0-9]/', '', $nombre);
+        $apellido = preg_replace('/[^a-z0-9]/', '', $apellido);
+        
+        // Construir username
+        if (!empty($apellido)) {
+            $username = $nombre . '.' . $apellido;
+        } else {
+            $username = $nombre;
+        }
+        
+        // Limitar a 30 caracteres
+        return substr($username, 0, 30);
     }
     
     /**
@@ -68,15 +90,14 @@ class ProgramaHelper {
     
     /**
      * Generar email de alumno
-     * Formato: {nombre}.{matricula}@alumnos.{prefijo_dominio}.edu.mx
+     * Formato: {nombre}.{matricula}@alumno.edu.mx
      */
     public static function generarEmailAlumno($nombre_alumno, $matricula, $nombre_programa) {
-        $prefijo_dominio = self::getPrefijoDominioDesdePrograma($nombre_programa);
         $nombre_limpio = strtolower(trim($nombre_alumno));
         $nombre_limpio = str_replace([' ', 'á', 'é', 'í', 'ó', 'ú', 'ñ'], ['_', 'a', 'e', 'i', 'o', 'u', 'n'], $nombre_limpio);
         $nombre_limpio = preg_replace('/[^a-z0-9_]/', '', $nombre_limpio);
         $matricula_limpia = strtolower(trim($matricula));
-        return $nombre_limpio . '.' . $matricula_limpia . '@alumnos.' . $prefijo_dominio . '.edu.mx';
+        return $nombre_limpio . '.' . $matricula_limpia . '@alumno.edu.mx';
     }
 }
 ?>

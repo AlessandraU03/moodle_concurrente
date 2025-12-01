@@ -4,6 +4,9 @@
  * public/alta_docentes.php
  */
 require_once '../config/database.php';
+require_once '../helpers/ProgramaHelper.php';
+require_once '../config/moodle_config.php';
+require_once '../controllers/MoodleController.php';
 
 $database = new Database();
 $db = $database->getConnection();
@@ -14,34 +17,68 @@ $tipo_mensaje = '';
 // Procesar formulario
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nombre = isset($_POST['nombre']) ? trim($_POST['nombre']) : '';
-    $email = isset($_POST['email']) ? trim($_POST['email']) : '';
-    $especialidad = isset($_POST['especialidad']) ? trim($_POST['especialidad']) : '';
     
-    if ($nombre && $email) {
+    if ($nombre) {
         try {
-            $query = "INSERT INTO docente (nombre, email, especialidad) VALUES (:nombre, :email, :especialidad)";
+            // Generar email automáticamente basado en el nombre
+            $email_generado = ProgramaHelper::generarEmailDocente($nombre, 'Ingeniería en Software');
+            
+            // Generar username para Moodle (nombre.apellido)
+            $username_moodle = ProgramaHelper::generarUsernameMoodle($nombre);
+            
+            // Dividir nombre para Moodle
+            $nombres = explode(' ', $nombre);
+            $firstname = $nombres[0] ?? 'Docente';
+            $lastname = implode(' ', array_slice($nombres, 1)) ?: 'Usuario';
+            
+            // CREAR EN MOODLE PRIMERO
+            $controller = new MoodleController();
+            $resultado_moodle = $controller->crearUsuario([
+                'username' => $username_moodle,
+                'password' => 'Docente2024!',
+                'firstname' => $firstname,
+                'lastname' => $lastname,
+                'email' => $email_generado
+            ]);
+            
+            $moodle_user_id = null;
+            $mensaje_moodle = '';
+            
+            if ($resultado_moodle['success']) {
+                $moodle_user_id = $resultado_moodle['usuario_id'];
+                $mensaje_moodle = "en Moodle con ID: " . $moodle_user_id;
+            } else if ($resultado_moodle['usuario_ya_existe'] ?? false) {
+                $moodle_user_id = $resultado_moodle['usuario_id'];
+                $mensaje_moodle = "ya existe en Moodle con ID: " . $moodle_user_id;
+            } else {
+                $mensaje_moodle = "pero hubo un error en Moodle: " . ($resultado_moodle['message'] ?? 'Desconocido');
+            }
+            
+            // INSERTAR EN BD
+            $query = "INSERT INTO docente (nombre, email, moodle_user_id) VALUES (:nombre, :email, :moodle_id)";
             $stmt = $db->prepare($query);
             $stmt->bindParam(':nombre', $nombre);
-            $stmt->bindParam(':email', $email);
-            $stmt->bindParam(':especialidad', $especialidad);
+            $stmt->bindParam(':email', $email_generado);
+            $stmt->bindParam(':moodle_id', $moodle_user_id);
             
             if ($stmt->execute()) {
-                $mensaje = "✅ Docente '$nombre' creado exitosamente";
+                $docente_id = $db->lastInsertId();
+                $mensaje = "✅ Docente '$nombre' creado exitosamente " . $mensaje_moodle . " con email: $email_generado";
                 $tipo_mensaje = 'success';
             } else {
-                $mensaje = "❌ Error al crear el docente";
+                $mensaje = "❌ Error al crear el docente en BD";
                 $tipo_mensaje = 'danger';
             }
         } catch (Exception $e) {
             if (strpos($e->getMessage(), 'Duplicate') !== false) {
-                $mensaje = "❌ El email ya está registrado";
+                $mensaje = "❌ El docente ya está registrado";
             } else {
                 $mensaje = "❌ Error: " . $e->getMessage();
             }
             $tipo_mensaje = 'danger';
         }
     } else {
-        $mensaje = "❌ Nombre y email son obligatorios";
+        $mensaje = "❌ El nombre es obligatorio";
         $tipo_mensaje = 'warning';
     }
 }
@@ -60,34 +97,7 @@ $docentes = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <title>Alta de Docentes - Gestión Académica</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <style>
-        body {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 20px 0;
-        }
-        .container-custom {
-            background: white;
-            border-radius: 15px;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
-            overflow: hidden;
-        }
-        .header-custom {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 30px;
-            text-align: center;
-        }
-        .btn-custom {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            border: none;
-            color: white;
-        }
-        .btn-custom:hover {
-            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
-            color: white;
-        }
-    </style>
+    <link rel="stylesheet" href="css/formularios.css">
 </head>
 <body>
     <div class="container mt-5 mb-5">
@@ -115,18 +125,10 @@ $docentes = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     </div>
                     <div class="card-body">
                         <form method="POST" class="row g-3">
-                            <div class="col-md-6">
+                            <div class="col-md-12">
                                 <label for="nombre" class="form-label">Nombre Completo *</label>
-                                <input type="text" class="form-control" id="nombre" name="nombre" required>
-                            </div>
-                            <div class="col-md-6">
-                                <label for="email" class="form-label">Email *</label>
-                                <input type="email" class="form-control" id="email" name="email" required>
-                            </div>
-                            <div class="col-12">
-                                <label for="especialidad" class="form-label">Especialidad (opcional)</label>
-                                <input type="text" class="form-control" id="especialidad" name="especialidad" 
-                                       placeholder="Ej: Ingeniería de Software">
+                                <input type="text" class="form-control" id="nombre" name="nombre" required 
+                                       placeholder="El email se generará automáticamente">
                             </div>
                             <div class="col-12">
                                 <button type="submit" class="btn btn-custom">
@@ -149,7 +151,6 @@ $docentes = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                         <th>ID</th>
                                         <th>Nombre</th>
                                         <th>Email</th>
-                                        <th>Especialidad</th>
                                         <th>Moodle ID</th>
                                     </tr>
                                 </thead>
@@ -159,8 +160,7 @@ $docentes = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                             <td><?= $doc['id'] ?></td>
                                             <td><?= htmlspecialchars($doc['nombre']) ?></td>
                                             <td><?= htmlspecialchars($doc['email']) ?></td>
-                                            <td><?= htmlspecialchars($doc['asignatura_id'] ?? 'N/A') ?></td>
-                                            <td><?= $doc['moodle_user_id'] ? '✅' : '❌' ?></td>
+                                            <td><?= $doc['moodle_user_id'] ? '✅ ' . $doc['moodle_user_id'] : '❌' ?></td>
                                         </tr>
                                     <?php endforeach; ?>
                                 </tbody>

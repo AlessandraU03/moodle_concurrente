@@ -59,12 +59,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Generar matrícula como string de 6 dígitos
             $matricula = str_pad($numero_matricula, 6, '0', STR_PAD_LEFT);
             
-            // GENERAR EMAIL AUTOMÁTICAMENTE
-            // Formato: nombre.matricula@alumnos.edu.mx
-            $nombre_limpio = strtolower(trim($nombre));
-            $nombre_limpio = str_replace([' ', 'á', 'é', 'í', 'ó', 'ú', 'ñ'], ['_', 'a', 'e', 'i', 'o', 'u', 'n'], $nombre_limpio);
-            $nombre_limpio = preg_replace('/[^a-z0-9_]/', '', $nombre_limpio);
-            $email = $nombre_limpio . '.' . $matricula . '@alumnos.edu.mx';
+            // GENERAR EMAIL AUTOMÁTICAMENTE basado en el programa
+            // Formato: nombre.matricula@alumnos.{prefijo_programa}.edu.mx
+            $email = ProgramaHelper::generarEmailAlumno($nombre, $matricula, $nombre_programa);
             
             // Insertar alumno con matrícula y email generados
             $query = "INSERT INTO alumno (nombre, matricula, email, programa_id, cuatrimestre) 
@@ -149,33 +146,8 @@ $alumnos = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <title>Alta de Alumnos - Gestión Académica</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="css/formularios.css">
     <style>
-        body {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 20px 0;
-        }
-        .container-custom {
-            background: white;
-            border-radius: 15px;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
-            overflow: hidden;
-        }
-        .header-custom {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 30px;
-            text-align: center;
-        }
-        .btn-custom {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            border: none;
-            color: white;
-        }
-        .btn-custom:hover {
-            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
-            color: white;
-        }
         .info-badge {
             background: #e7f3ff;
             border-left: 4px solid #2196F3;
