@@ -1,0 +1,143 @@
+📱 GUÍA RÁPIDA - Sincronización Moodle
+
+========================================
+PROBLEMA
+========================================
+✗ Docentes y alumnos existentes en Moodle generan errores
+✗ "Bad Request" al intentar matricular
+✗ Sistema dice "No existen" cuando SÍ existen
+
+========================================
+SOLUCIÓN
+========================================
+
+OPCIÓN 1: HERRAMIENTAS VISUALES (Recomendado)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Abre: http://localhost/gestion_academica/public/panel_sincronizacion.php
+
+2. Haz clic en "Diagnóstico Completo" para ver estado actual
+
+3. Si hay usuarios "En Moodle (no vinculados)", haz clic en 
+   "Sincronizar Existentes" para vincularlos
+
+4. Listo! Vuelve a Gestión Moodle
+
+
+OPCIÓN 2: VER HERRAMIENTAS INDIVIDUALES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Diagnóstico:
+  http://localhost/gestion_academica/public/diagnostico_sincronizacion.php
+
+Vincular Existentes:
+  http://localhost/gestion_academica/public/sincronizar_usuarios_existentes.php
+
+Crear Docentes:
+  http://localhost/gestion_academica/public/crear_docentes_moodle.php
+
+Gestión Principal:
+  http://localhost/gestion_academica/public/index.php
+
+
+========================================
+ARCHIVOS MODIFICADOS
+========================================
+
+✓ controllers/MoodleController.php
+  - Ahora busca usuarios por email alternativo
+
+✓ api/matricular_alumno.php
+  - Pasa email real en verificación
+
+✓ api/verificar_docente.php
+  - Acepta parámetro email
+
+✓ public/js/gestion.js
+  - Pasa email en verificación
+
+✓ public/index.php
+  - Versionado de JS para forzar recarga
+
+
+========================================
+ARCHIVOS NUEVOS CREADOS
+========================================
+
++ public/panel_sincronizacion.php
+  Panel central con botones a todas herramientas
+
++ public/diagnostico_sincronizacion.php
+  Muestra estado exacto de cada usuario
+
++ public/sincronizar_usuarios_existentes.php
+  Permite vincular usuarios encontrados en Moodle
+
++ api/vincular_usuario_moodle.php
+  API para vincular usuarios
+
++ SOLUCION_SINCRONIZACION.md
+  Documentación técnica completa
+
+
+========================================
+FLUJO RECOMENDADO
+========================================
+
+1️⃣  Panel Sincronización
+    → Ver todas las herramientas disponibles
+
+2️⃣  Diagnóstico
+    → Ver estado actual de sincronización
+
+3️⃣  Sincronizar Existentes (si hay necesidad)
+    → Vincular usuarios encontrados en Moodle
+
+4️⃣  Crear Docentes (si hay nuevos)
+    → Crear docentes faltantes
+
+5️⃣  Gestión Moodle
+    → Trabajar normalmente (cursos, alumnos, etc)
+
+6️⃣  Diagnóstico nuevamente
+    → Confirmar que todo está sincronizado
+
+
+========================================
+PREGUNTAS FRECUENTES
+========================================
+
+P: ¿Por qué algunos usuarios "no existen"?
+R: Probablemente fueron creados con email como username. 
+   El diagnóstico y sincronizador lo detectan.
+
+P: ¿Qué es "encontrado por email"?
+R: El usuario NO estaba registrado por username exacto,
+   pero SÍ por su email. Está correctamente sincronizado.
+
+P: ¿Puedo usar la interfaz normal mientras sincronizo?
+R: Sí, las herramientas no interfieren con la operación normal.
+   Solo actualizan registros en la BD.
+
+P: ¿Qué pasa si hay un error durante la sincronización?
+R: Se muestra un mensaje de error. Puedes intentar nuevamente.
+   Los cambios solo se aplican si tienen éxito.
+
+P: ¿Es seguro vincular usuarios?
+R: Sí. Solo actualiza el campo moodle_user_id en la BD local.
+   No afecta nada en Moodle.
+
+
+========================================
+ESTADO DEL SISTEMA
+========================================
+
+✅ Verificación de usuarios mejorada
+✅ Búsqueda por email funcionando
+✅ Detección de usuarios existentes
+✅ Herramientas de diagnóstico
+✅ API de vinculación
+✅ Documentación completa
+
+El sistema está listo para usar! 🚀
+

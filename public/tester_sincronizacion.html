@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tester - Sincronización Flexible de Alumnos</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container-test {
+            max-width: 800px;
+            margin: auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            padding: 30px;
+        }
+        .test-section {
+            margin-bottom: 30px;
+            border-left: 4px solid #667eea;
+            padding-left: 15px;
+        }
+        .test-section h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+        .btn-test {
+            margin-top: 10px;
+        }
+        .response-box {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            padding: 15px;
+            margin-top: 15px;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+        .response-box.success {
+            border-color: #28a745;
+            background: #d4edda;
+        }
+        .response-box.error {
+            border-color: #dc3545;
+            background: #f8d7da;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+        }
+        .badge-custom {
+            font-size: 11px;
+            padding: 5px 10px;
+            border-radius: 20px;
+        }
+        input, select {
+            max-width: 200px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-test">
+        <h1 class="mb-4">
+            <i class="fas fa-flask"></i> Tester API Sincronización Flexible
+        </h1>
+
+        <!-- TEST 1: Sincronizar UN Alumno -->
+        <div class="test-section">
+            <h3>
+                <i class="fas fa-user"></i> Modo 1: Sincronizar UN Alumno Individual
+            </h3>
+            <p class="text-muted">Sincroniza un alumno específico por ID</p>
+            
+            <div class="row">
+                <div class="col-md-6">
+                    <label>Course ID:</label>
+                    <input type="number" id="courseId1" class="form-control form-control-sm" placeholder="41" value="41">
+                </div>
+                <div class="col-md-6">
+                    <label>Alumno ID:</label>
+                    <input type="number" id="alumnoId1" class="form-control form-control-sm" placeholder="485" value="485">
+                </div>
+            </div>
+            
+            <button class="btn btn-primary btn-test btn-sm" onclick="testAlumnoIndividual()">
+                <i class="fas fa-sync"></i> Probar (UN ALUMNO)
+            </button>
+            
+            <div id="loading1" class="loading mt-3">
+                <div class="spinner-border spinner-border-sm text-primary"></div>
+                <p class="mt-2">Procesando...</p>
+            </div>
+            
+            <div id="response1" class="response-box"></div>
+        </div>
+
+        <!-- TEST 2: Sincronizar TODOS -->
+        <div class="test-section">
+            <h3>
+                <i class="fas fa-users"></i> Modo 2: Sincronizar TODOS (EN PARALELO)
+            </h3>
+            <p class="text-muted">Sincroniza todos los alumnos del grupo EN PARALELO</p>
+            
+            <div class="row">
+                <div class="col-md-4">
+                    <label>Course ID:</label>
+                    <input type="number" id="courseId2" class="form-control form-control-sm" placeholder="41" value="41">
+                </div>
+                <div class="col-md-4">
+                    <label>Grupo ID:</label>
+                    <input type="number" id="grupoId2" class="form-control form-control-sm" placeholder="14" value="14">
+                </div>
+                <div class="col-md-4">
+                    <label>Alumno ID:</label>
+                    <select id="alumnoId2" class="form-control form-control-sm">
+                        <option value="0">0 (TODOS)</option>
+                        <option value="">Ninguno</option>
+                    </select>
+                </div>
+            </div>
+            
+            <button class="btn btn-success btn-test btn-sm" onclick="testAlumnosTodos()">
+                <i class="fas fa-rocket"></i> Probar (PARALELO)
+            </button>
+            
+            <div id="loading2" class="loading mt-3">
+                <div class="spinner-border spinner-border-sm text-success"></div>
+                <p class="mt-2">Procesando en paralelo...</p>
+            </div>
+            
+            <div id="response2" class="response-box"></div>
+        </div>
+
+        <!-- TEST 3: Información General -->
+        <div class="test-section">
+            <h3>
+                <i class="fas fa-info-circle"></i> Información del Sistema
+            </h3>
+            
+            <div class="alert alert-info">
+                <h6>📍 Endpoint:</h6>
+                <code>/gestion_academica/api/sincronizar_alumnos_paralelo.php</code>
+            </div>
+
+            <div class="alert alert-info">
+                <h6>📤 Parámetros POST:</h6>
+                <ul class="mb-0">
+                    <li><code>course_id</code> (int, requerido) - ID del curso en Moodle</li>
+                    <li><code>grupo_id</code> (int, requerido) - ID del grupo local</li>
+                    <li><code>alumno_id</code> (int, opcional) - 0=todos, >0=específico</li>
+                </ul>
+            </div>
+
+            <div class="alert alert-success">
+                <h6>✅ Tiempos Esperados:</h6>
+                <ul class="mb-0">
+                    <li><strong>1 alumno:</strong> 1-3 segundos</li>
+                    <li><strong>5 alumnos:</strong> 2-4 segundos</li>
+                    <li><strong>25 alumnos:</strong> 3-5 segundos</li>
+                    <li><strong>50+ alumnos:</strong> 4-7 segundos</li>
+                </ul>
+            </div>
+
+            <button class="btn btn-info btn-test btn-sm" onclick="mostrarEstructuraJSON()">
+                <i class="fas fa-code"></i> Ver Estructura de Respuesta
+            </button>
+
+            <div id="responseStructure" class="response-box mt-3" style="display:none;"></div>
+        </div>
+
+        <!-- Footer -->
+        <div class="text-center mt-4 pt-3 border-top">
+            <small class="text-muted">
+                <i class="fas fa-check"></i> Sincronización Flexible v2.0
+            </small>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Test 1: Sincronizar UN alumno
+         */
+        function testAlumnoIndividual() {
+            const courseId = document.getElementById('courseId1').value;
+            const alumnoId = document.getElementById('alumnoId1').value;
+
+            if (!courseId || !alumnoId) {
+                alert('❌ Completa todos los campos');
+                return;
+            }
+
+            ejecutarTest(1, {
+                course_id: courseId,
+                alumno_id: alumnoId,
+                grupo_id: 0
+            });
+        }
+
+        /**
+         * Test 2: Sincronizar TODOS en paralelo
+         */
+        function testAlumnosTodos() {
+            const courseId = document.getElementById('courseId2').value;
+            const grupoId = document.getElementById('grupoId2').value;
+
+            if (!courseId || !grupoId) {
+                alert('❌ Completa todos los campos');
+                return;
+            }
+
+            ejecutarTest(2, {
+                course_id: courseId,
+                grupo_id: grupoId,
+                alumno_id: 0  // 0 = TODOS
+            });
+        }
+
+        /**
+         * Ejecutar test AJAX
+         */
+        function ejecutarTest(testNum, data) {
+            const loadingEl = document.getElementById(`loading${testNum}`);
+            const responseEl = document.getElementById(`response${testNum}`);
+
+            loadingEl.style.display = 'block';
+            responseEl.textContent = '';
+            responseEl.className = 'response-box';
+
+            const startTime = Date.now();
+
+            $.ajax({
+                url: '/gestion_academica/api/sincronizar_alumnos_paralelo.php',
+                method: 'POST',
+                dataType: 'json',
+                data: data,
+                timeout: 120000,
+                success: function(response) {
+                    const elapsed = ((Date.now() - startTime) / 1000).toFixed(2);
+                    loadingEl.style.display = 'none';
+
+                    responseEl.className = 'response-box success';
+                    responseEl.textContent = JSON.stringify(response, null, 2) + 
+                        `\n\n⏱️ Tiempo total: ${elapsed}s`;
+                },
+                error: function(xhr, status, error) {
+                    loadingEl.style.display = 'none';
+                    responseEl.className = 'response-box error';
+
+                    let errorMsg = `Error: ${error}\n`;
+                    if (xhr.responseText) {
+                        try {
+                            const parsed = JSON.parse(xhr.responseText);
+                            errorMsg += JSON.stringify(parsed, null, 2);
+                        } catch(e) {
+                            errorMsg += xhr.responseText;
+                        }
+                    }
+
+                    responseEl.textContent = errorMsg;
+                }
+            });
+        }
+
+        /**
+         * Mostrar estructura JSON esperada
+         */
+        function mostrarEstructuraJSON() {
+            const estructura = {
+                "modo_individual": {
+                    "success": true,
+                    "modo": "individual",
+                    "alumno": {
+                        "id": 485,
+                        "nombre": "Juan García López",
+                        "email": "juan@ejemplo.edu"
+                    },
+                    "procesados": 1,
+                    "exitosos": [
+                        {
+                            "alumno": {"nombre": "Juan García López"},
+                            "user_id": 145,
+                            "username": "juan.garcia",
+                            "estado": "matriculado"
+                        }
+                    ],
+                    "errores": [],
+                    "tiempo_ejecucion": 2.45
+                },
+                "modo_paralelo": {
+                    "success": true,
+                    "modo": "paralelo",
+                    "total_alumnos": 25,
+                    "procesados": 25,
+                    "exitosos": [
+                        {"alumno": {"nombre": "..."}, "user_id": 145, "username": "..."}
+                    ],
+                    "ya_matriculados": [],
+                    "errores": [],
+                    "detalle": {
+                        "exitosos": [],
+                        "ya_matriculados": [],
+                        "errores": []
+                    },
+                    "tiempo_ejecucion": 4.32
+                }
+            };
+
+            const el = document.getElementById('responseStructure');
+            el.style.display = 'block';
+            el.textContent = JSON.stringify(estructura, null, 2);
+        }
+    </script>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

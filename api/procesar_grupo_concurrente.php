@@ -5,6 +5,10 @@
  * api/procesar_grupo_concurrente.php
  */
 
+// Suprimir warnings para no contaminar el JSON
+ini_set('display_errors', 0);
+error_reporting(E_ERROR | E_PARSE);
+
 header('Content-Type: application/json; charset=utf-8');
 set_time_limit(300);
 
@@ -128,8 +132,8 @@ try {
     log_debug("📘 PASO 2: Procesando docente...");
     // Generar email dinámico basado en el programa
     $docente_email_dinamico = ProgramaHelper::generarEmailDocente($grupo['docente_nombre'], $nombre_programa);
-    $docente_username = str_replace([' ', '.', '@'], '', strtolower($docente_email_dinamico));
-    $docente_username = substr($docente_username, 0, 30);
+    // Usar la función de helper para generar username válido
+    $docente_username = ProgramaHelper::generarUsernameMoodle($grupo['docente_nombre']);
     
     $docente_existe = $controller->verificarUsuarioExiste($docente_username);
     
@@ -139,12 +143,16 @@ try {
         $resultados['docente_creado'] = false;
     } else {
         log_debug("  🔨 Creando nuevo docente: $docente_username");
-        $nombres = explode(' ', $grupo['docente_nombre']);
+        $nombres = explode(' ', trim($grupo['docente_nombre']));
+        $firstname = $nombres[0] ?? 'Docente';
+        // Usar todos los nombres posteriores como lastname
+        $lastname = count($nombres) > 1 ? implode(' ', array_slice($nombres, 1)) : $firstname;
+        
         $crear_docente = $controller->crearUsuario([
             'username' => $docente_username,
             'password' => 'Docente2024!',
-            'firstname' => $nombres[0] ?? 'Docente',
-            'lastname' => $nombres[1] ?? 'Docente',
+            'firstname' => $firstname,
+            'lastname' => $lastname,
             'email' => $docente_email_dinamico
         ]);
         
@@ -177,223 +185,28 @@ try {
     MoodleConfig::callMoodleAPI('enrol_manual_enrol_users', $asignar_docente);
     log_debug("  ✅ Docente asignado como profesor del curso");
     
-    // PASO 3: OBTENER ALUMNOS
-    log_debug("📘 PASO 3: Obteniendo alumnos del grupo...");
-    $stmt_alumnos = $grupoModel->getAlumnos($grupo_id);
-    $alumnos = $stmt_alumnos->fetchAll(PDO::FETCH_ASSOC);
     
-    log_debug("  ✅ Total alumnos: " . count($alumnos));
+    // ========================================
+    // NOTA: PASO 3 Y 4 ELIMINADOS
+    // Los alumnos se matriculan DESPUÉS 
+    // usando el botón "Matricular" y el API sincronizar_alumnos_paralelo.php
+    // ========================================
     
-    // PASO 4: PROCESAR ALUMNOS EN PARALELO CON CURL MULTI
-    log_debug("📘 PASO 4: Procesando alumnos EN PARALELO...");
+    // Actualizar información del grupo en BD para marcar que el curso está sincronizado
+    $update_query = "UPDATE grupos SET moodle_course_id = ? WHERE id = ?";
+    $update_stmt = $db->prepare($update_query);
+    $update_stmt->execute([$resultados['curso_id'], $grupo_id]);
     
-    $tam_lote = 10;
-    $lotes = array_chunk($alumnos, $tam_lote);
+    log_debug("✅ Curso creado y sincronizado - Sin matricular alumnos aún");
     
-    $alumnos_procesados_total = 0;
-    $alumnos_creados_total = 0;
-    $alumnos_existian_total = 0;
-    $alumnos_matriculados_total = 0;
-    
-    foreach ($lotes as $indice_lote => $lote) {
-        log_debug("  ⚡ Lote " . ($indice_lote + 1) . "/" . count($lotes) . " (" . count($lote) . " alumnos)");
-        
-        // Crear manejador multi cURL
-        $multi_handle = curl_multi_init();
-        $handles = [];
-        
-        // VERIFICAR USUARIOS EN PARALELO
-        foreach ($lote as $alumno) {
-            $username = substr($alumno['matricula'], 0, 20);
-            
-            $verify_params = [
-                'criteria[0][key]' => 'username',
-                'criteria[0][value]' => $username,
-                'wstoken' => MoodleConfig::$token,
-                'wsfunction' => 'core_user_get_users',
-                'moodlewsrestformat' => 'json'
-            ];
-            
-            $ch = curl_init();
-            curl_setopt($ch, CURLOPT_URL, MoodleConfig::getApiUrl());
-            curl_setopt($ch, CURLOPT_POST, 1);
-            curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($verify_params));
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-            
-            curl_multi_add_handle($multi_handle, $ch);
-            $handles[$alumno['id']] = [
-                'handle' => $ch,
-                'alumno' => $alumno,
-                'tipo' => 'verificar'
-            ];
-        }
-        
-        // Ejecutar verificaciones en paralelo
-        $running = null;
-        do {
-            curl_multi_exec($multi_handle, $running);
-            if ($running) {
-                curl_multi_select($multi_handle, 0.1);
-            }
-        } while ($running > 0);
-        
-        // Procesar respuestas
-        $alumnos_para_crear = [];
-        $alumnos_existentes = [];
-        
-        foreach ($handles as $alumno_id => $handle_info) {
-            $response = curl_multi_getcontent($handle_info['handle']);
-            $result = json_decode($response, true);
-            
-            if (!empty($result['users'])) {
-                $alumnos_existentes[] = [
-                    'alumno' => $handle_info['alumno'],
-                    'usuario_id' => $result['users'][0]['id']
-                ];
-                $alumnos_existian_total++;
-            } else {
-                $alumnos_para_crear[] = $handle_info['alumno'];
-            }
-            
-            curl_multi_remove_handle($multi_handle, $handle_info['handle']);
-            curl_close($handle_info['handle']);
-        }
-        
-        // CREAR ALUMNOS NUEVOS EN PARALELO
-        if (!empty($alumnos_para_crear)) {
-            log_debug("    🔨 Creando " . count($alumnos_para_crear) . " alumnos nuevos...");
-            
-            curl_multi_close($multi_handle);
-            $multi_handle = curl_multi_init();
-            $crear_handles = [];
-            
-            foreach ($alumnos_para_crear as $alumno) {
-                $username = substr($alumno['matricula'], 0, 20);
-                $nombre_parts = explode(' ', $alumno['nombre']);
-                $firstname = $nombre_parts[0];
-                $lastname = implode(' ', array_slice($nombre_parts, 1)) ?: 'Alumno';
-                
-                // Generar email dinámico basado en el programa
-                $email_dinamico = ProgramaHelper::generarEmailAlumno($alumno['nombre'], $alumno['matricula'], $nombre_programa);
-                
-                $crear_params = [
-                    'users[0][username]' => $username,
-                    'users[0][password]' => 'Alumno2024!',
-                    'users[0][firstname]' => $firstname,
-                    'users[0][lastname]' => $lastname,
-                    'users[0][email]' => $email_dinamico,
-                    'users[0][auth]' => 'manual',
-                    'wstoken' => MoodleConfig::$token,
-                    'wsfunction' => 'core_user_create_users',
-                    'moodlewsrestformat' => 'json'
-                ];
-                
-                $ch = curl_init();
-                curl_setopt($ch, CURLOPT_URL, MoodleConfig::getApiUrl());
-                curl_setopt($ch, CURLOPT_POST, 1);
-                curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($crear_params));
-                curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-                curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-                curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-                
-                curl_multi_add_handle($multi_handle, $ch);
-                $crear_handles[$alumno['id']] = [
-                    'handle' => $ch,
-                    'alumno' => $alumno
-                ];
-            }
-            
-            // Ejecutar creaciones en paralelo
-            $running = null;
-            do {
-                curl_multi_exec($multi_handle, $running);
-                if ($running) {
-                    curl_multi_select($multi_handle, 0.1);
-                }
-            } while ($running > 0);
-            
-            // Procesar respuestas
-            foreach ($crear_handles as $alumno_id => $handle_info) {
-                $response = curl_multi_getcontent($handle_info['handle']);
-                $result = json_decode($response, true);
-                
-                if (isset($result[0]['id'])) {
-                    $alumnos_existentes[] = [
-                        'alumno' => $handle_info['alumno'],
-                        'usuario_id' => $result[0]['id']
-                    ];
-                    $alumnos_creados_total++;
-                } else {
-                    $error_msg = $result['message'] ?? 'Error desconocido';
-                    $resultados['errores'][] = "Error: " . $handle_info['alumno']['matricula'];
-                }
-                
-                curl_multi_remove_handle($multi_handle, $handle_info['handle']);
-                curl_close($handle_info['handle']);
-            }
-        }
-        
-        // MATRICULAR EN PARALELO
-        log_debug("    📝 Matriculando " . count($alumnos_existentes) . " alumnos...");
-        
-        curl_multi_close($multi_handle);
-        $multi_handle = curl_multi_init();
-        $matricula_handles = [];
-        
-        foreach ($alumnos_existentes as $idx => $alumno_info) {
-            $matricula_params = [
-                'enrolments[0][roleid]' => 5,
-                'enrolments[0][userid]' => $alumno_info['usuario_id'],
-                'enrolments[0][courseid]' => $resultados['curso_id'],
-                'wstoken' => MoodleConfig::$token,
-                'wsfunction' => 'enrol_manual_enrol_users',
-                'moodlewsrestformat' => 'json'
-            ];
-            
-            $ch = curl_init();
-            curl_setopt($ch, CURLOPT_URL, MoodleConfig::getApiUrl());
-            curl_setopt($ch, CURLOPT_POST, 1);
-            curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($matricula_params));
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-            
-            curl_multi_add_handle($multi_handle, $ch);
-            $matricula_handles[$idx] = [
-                'handle' => $ch,
-                'alumno' => $alumno_info['alumno']
-            ];
-        }
-        
-        // Ejecutar matriculaciones en paralelo
-        $running = null;
-        do {
-            curl_multi_exec($multi_handle, $running);
-            if ($running) {
-                curl_multi_select($multi_handle, 0.1);
-            }
-        } while ($running > 0);
-        
-        // Finalizar
-        foreach ($matricula_handles as $idx => $handle_info) {
-            curl_multi_remove_handle($multi_handle, $handle_info['handle']);
-            curl_close($handle_info['handle']);
-            $alumnos_matriculados_total++;
-        }
-        
-        curl_multi_close($multi_handle);
-        $alumnos_procesados_total += count($lote);
-    }
-    
-    $resultados['alumnos_procesados'] = $alumnos_procesados_total;
-    $resultados['alumnos_creados'] = $alumnos_creados_total;
-    $resultados['alumnos_ya_existian'] = $alumnos_existian_total;
-    $resultados['alumnos_matriculados'] = $alumnos_matriculados_total;
+    // Los siguientes valores se quedan en 0 porque no matriculamos
+    $resultados['alumnos_procesados'] = 0;
+    $resultados['alumnos_creados'] = 0;
+    $resultados['alumnos_ya_existian'] = 0;
+    $resultados['alumnos_matriculados'] = 0;
     
     log_debug("✅ PROCESO COMPLETADO");
-    log_debug("  Procesados: $alumnos_procesados_total | Creados: $alumnos_creados_total | Existían: $alumnos_existian_total | Matriculados: $alumnos_matriculados_total");
+    log_debug("  ℹ️  Los alumnos se matricularán después usando el botón 'Sincronizar' o 'Sincronizar Todos'");
     
     // Generar URL del curso
     $resultados['curso_url'] = MoodleConfig::$moodle_url . "/course/view.php?id=" . $resultados['curso_id'];

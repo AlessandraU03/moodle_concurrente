@@ -1,0 +1,301 @@
+================================================================================
+GUÍA RÁPIDA - SISTEMA DE GESTIÓN ACADÉMICA CON MOODLE
+================================================================================
+
+🎯 ACCESO RÁPIDO
+================================================================================
+
+Interfaz principal:
+  → http://localhost/gestion_academica/public/index.php
+
+Panel de sincronización:
+  → http://localhost/gestion_academica/public/panel_sincronizacion.php
+
+Ver estado de sincronización:
+  → http://localhost/gestion_academica/public/diagnostico_sincronizacion.php
+
+Vincular usuarios existentes:
+  → http://localhost/gestion_academica/public/sincronizar_usuarios_existentes.php
+
+
+✅ FLUJO PASO A PASO
+================================================================================
+
+1. SELECCIONAR PROGRAMA Y CUATRIMESTRE
+   ├─ Abre la interfaz principal
+   ├─ Elige el programa (ej: "Ingeniería en Software")
+   ├─ Elige el cuatrimestre (ej: "3")
+   └─ Espera a que carguen las materias
+
+2. VER TARJETAS DE GRUPOS
+   ├─ Verás una tarjeta por cada grupo
+   ├─ Cada tarjeta muestra:
+   │  ├─ Nombre de la materia
+   │  ├─ Número de grupo
+   │  ├─ Docente responsable
+   │  ├─ Cantidad de alumnos
+   │  └─ Estado (✅ o ❌)
+   └─ Cada tarjeta tiene 5 botones
+
+3. ENTENDER EL ESTADO
+   ├─ ✅ Sincronizado = Curso existe en Moodle
+   ├─ ❌ No sincronizado = Todavía no existe en Moodle
+   └─ No importa: Los botones funcionan en ambos casos
+
+4. OPERACIÓN: VERIFICAR CURSO
+   ├─ Clic en "VERIFICAR CURSO"
+   ├─ Sistema busca en Moodle
+   ├─ Resultado: ID o "No existe"
+   └─ Uso: Saber rápidamente el estado
+
+5. OPERACIÓN: VERIFICAR DOCENTE
+   ├─ Clic en "VERIFICAR DOCENTE"
+   ├─ Sistema busca por email en Moodle
+   ├─ Resultado: ID o "No existe"
+   └─ Uso: Validar antes de sincronizar
+
+6. OPERACIÓN: CREAR CURSO COMPLETO ⭐
+   ├─ Clic en "CREAR CURSO COMPLETO"
+   ├─ Sistema confirma: "¿Sincronizar?"
+   ├─ Clic "Aceptar" y espera...
+   │  ├─ Crea/verifica curso en Moodle
+   │  ├─ Crea/verifica docente en Moodle
+   │  └─ Procesa todos los alumnos (EN PARALELO)
+   ├─ Barra de progreso muestra avance
+   └─ Resultado: Reporte detallado
+      ├─ Curso: Creado o existía
+      ├─ Docente: Creado o existía
+      └─ Alumnos: X matriculados
+
+7. OPERACIÓN: VER ALUMNOS
+   ├─ Clic en "VER ALUMNOS"
+   ├─ Si curso no sincronizado:
+   │  ├─ Opción 1: "Crear curso ahora"
+   │  └─ Opción 2: "Ver lista local"
+   ├─ Si curso sincronizado:
+   │  └─ Muestra tabla de alumnos de Moodle
+   └─ Tabla incluye:
+      ├─ Nombre
+      ├─ Matrícula
+      ├─ Email
+      └─ Botones de sincronización individual
+
+8. OPERACIÓN: MATRICULAR
+   ├─ Clic en "MATRICULAR"
+   ├─ Si curso no sincronizado:
+   │  ├─ Opción 1: "Crear curso ahora"
+   │  └─ Opción 2: Cancelar
+   ├─ Si curso sincronizado:
+   │  └─ Procesa todos los alumnos
+   └─ Barra de progreso + resultado final
+
+
+📚 TABLA DE OPERACIONES
+================================================================================
+
+OPERACIÓN              REQUISITO              RESULTADO
+─────────────────────────────────────────────────────────────────────────────
+Verificar Curso        Ninguno                ID del curso o "No existe"
+Verificar Docente      Ninguno                ID del docente o "No existe"
+Crear Completo         Ninguno (recomendado) Curso + Docente + Alumnos
+Ver Alumnos            Ninguno                Lista (local o Moodle)
+Matricular             Ninguno                Alumnos matriculados
+─────────────────────────────────────────────────────────────────────────────
+
+
+🔧 HERRAMIENTAS ÚTILES
+================================================================================
+
+PANEL DE SINCRONIZACIÓN
+  ├─ Acceso: /public/panel_sincronizacion.php
+  ├─ Muestra: Resumen de estado
+  ├─ Acciones: Botones para diagnosticar
+  └─ Uso: Punto de entrada para troubleshooting
+
+DIAGNÓSTICO COMPLETO
+  ├─ Acceso: /public/diagnostico_sincronizacion.php
+  ├─ Muestra: Estado detallado de cada grupo
+  ├─ Información: Docentes, alumnos, problemas
+  └─ Uso: Investigar problemas específicos
+
+SINCRONIZAR USUARIOS EXISTENTES
+  ├─ Acceso: /public/sincronizar_usuarios_existentes.php
+  ├─ Función: Detecta usuarios en Moodle no vinculados
+  ├─ Acción: Permite vincularlos con un clic
+  └─ Uso: Recuperar usuarios creados manualmente
+
+
+⏱️ TIEMPOS ESPERADOS
+================================================================================
+
+Seleccionar programa:           < 1 segundo
+Seleccionar cuatrimestre:       < 2 segundos
+Cargar materias y grupos:       < 3 segundos
+Verificar curso:                < 1 segundo
+Verificar docente:              < 1 segundo
+Crear curso completo:           3-5 segundos (para 25 alumnos)
+Ver alumnos:                    1-2 segundos
+Sincronizar todos:              2-5 segundos (para 25 alumnos)
+
+TOTAL (un grupo completo):      ~10 segundos
+
+
+❌ PROBLEMAS COMUNES
+================================================================================
+
+Problema: "Bad Request al sincronizar"
+Solución:
+  1. Verifica que el programa esté seleccionado
+  2. Verifica que el cuatrimestre esté seleccionado
+  3. Abre /public/diagnostico_sincronizacion.php
+  4. Busca alumnos sin email (esos causan errores)
+  5. Agrega emails faltantes en la BD
+
+Problema: "Usuario ya existe pero no lo detecta"
+Solución:
+  1. Abre /public/sincronizar_usuarios_existentes.php
+  2. Vincula los usuarios encontrados
+  3. Intenta sincronizar nuevamente
+
+Problema: "Docente no se crea en Moodle"
+Solución:
+  1. Verifica /public/diagnostico_sincronizacion.php
+  2. Revisa que el email sea válido
+  3. Comprueba conexión a Moodle (verificar_config.php)
+  4. Intenta manualmente con "Crear docentes Moodle"
+
+Problema: "Alumnos no se matriculan"
+Solución:
+  1. Verifica que el curso exista (Verificar Curso)
+  2. Verifica que los alumnos tengan email
+  3. Usa herramienta de diagnóstico
+  4. Intenta sincronizar un alumno individual
+
+
+📊 INDICADORES DE ESTADO
+================================================================================
+
+✅ Verde/Check    = Sincronizado correctamente
+❌ Rojo/X         = No sincronizado
+⏳ Reloj          = En proceso
+⚠️  Advertencia    = Hay un problema
+🔗 Link           = Vincular usuario
+↻  Actualizar     = Recargar estado
+
+
+🎓 CASOS DE USO
+================================================================================
+
+CASO 1: Sincronizar un grupo nuevo
+────────────────────────────────────
+1. Selecciona programa y cuatrimestre
+2. Localiza el grupo en las tarjetas
+3. Clic "Crear Curso Completo"
+4. Clic "Aceptar" en confirmación
+5. Espera a que termine (~5 segundos)
+6. Resultado: Grupo sincronizado ✅
+
+CASO 2: Ver alumnos de un grupo sincronizado
+──────────────────────────────────────────────
+1. Selecciona programa y cuatrimestre
+2. Localiza el grupo (verás ✅)
+3. Clic "Ver Alumnos"
+4. Se abre modal con tabla de alumnos
+5. Puedes sincronizar individual si es necesario
+
+CASO 3: Agregar alumnos a un grupo ya sincronizado
+────────────────────────────────────────────────────
+1. Agrega alumnos a la BD (tabla grupo_alumnos)
+2. En la interfaz, clic "Matricular"
+3. Solo sincroniza los nuevos
+4. Existentes quedan sin cambios
+
+CASO 4: Reparar sincronización con problemas
+──────────────────────────────────────────────
+1. Abre /public/diagnostico_sincronizacion.php
+2. Busca el grupo problemático
+3. Lee los errores reportados
+4. Soluciona problemas específicos
+5. Reintenta desde la interfaz principal
+
+
+💡 TIPS Y TRUCOS
+================================================================================
+
+TIP 1: Versionado de JavaScript
+  ├─ Si ves botones viejos, limpia caché (Ctrl+Shift+Delete)
+  └─ O abre incógnito para ver versión nueva
+
+TIP 2: Múltiples grupos en paralelo
+  ├─ Puedes sincronizar varios grupos a la vez
+  ├─ Abre varias pestañas si es necesario
+  └─ Sistema maneja bien múltiples solicitudes
+
+TIP 3: Diagnóstico rápido
+  ├─ Antes de sincronizar, verifica curso y docente
+  ├─ Ahorra tiempo si algo está mal
+  └─ Rápido y confiable
+
+TIP 4: Lista local vs Moodle
+  ├─ "Ver lista local" = De la BD (sin Moodle)
+  ├─ "Ver alumnos" en curso sincronizado = De Moodle
+  └─ Útil para comparar y auditar
+
+TIP 5: Errores de timeout
+  ├─ Si tarda mucho, NO recargues la página
+  ├─ Sistema puede estar procesando en background
+  ├─ Espera al menos 2 minutos
+  └─ Luego verifica con diagnóstico
+
+
+📋 CHECKLIST ANTES DE SINCRONIZAR
+================================================================================
+
+Antes de hacer "Crear Curso Completo":
+
+  □ Programa seleccionado
+  □ Cuatrimestre seleccionado
+  □ Grupo identificado en tarjetas
+  □ Docente tiene email válido
+  □ Alumnos tienen email en BD
+  □ No hay caracteres raros en nombres
+  □ Conexión a Moodle activa
+
+Después de sincronizar:
+
+  □ Sin errores en el resultado
+  □ Curso aparece en Moodle
+  □ Docente aparece en Moodle
+  □ Alumnos matriculados en Moodle
+  □ Nombres coinciden entre sistemas
+
+
+🚀 PRÓXIMOS PASOS
+================================================================================
+
+1. Abre http://localhost/gestion_academica/public/index.php
+2. Selecciona un programa
+3. Selecciona un cuatrimestre
+4. Haz clic en "Crear Curso Completo" en una tarjeta
+5. Revisa el resultado
+6. ¡Listo! Ya sabes usar el sistema
+
+Para problemas:
+  → http://localhost/gestion_academica/public/panel_sincronizacion.php
+
+
+📞 CONTACTO TÉCNICO
+================================================================================
+
+Si necesitas ayuda técnica:
+  1. Consulta /public/diagnostico_sincronizacion.php
+  2. Revisa la consola del navegador (F12 → Console)
+  3. Revisar logs del servidor en Apache
+  4. Documentación técnica completa en DOCUMENTACION_TECNICA.md
+
+
+================================================================================
+Estado: ✅ SISTEMA OPERATIVO
+Última actualización: 1 de Diciembre de 2025
+Versión: 2.0
+================================================================================

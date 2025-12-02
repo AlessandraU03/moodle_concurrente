@@ -42,28 +42,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
             
             $moodle_user_id = null;
+            $username_real = $username_moodle; // Por defecto, el que enviamos
             $mensaje_moodle = '';
             
             if ($resultado_moodle['success']) {
                 $moodle_user_id = $resultado_moodle['usuario_id'];
+                // 🔥 CAPTURAR EL USERNAME REAL QUE MOODLE GENERÓ
+                $username_real = $resultado_moodle['username_real'] ?? $username_moodle;
                 $mensaje_moodle = "en Moodle con ID: " . $moodle_user_id;
             } else if ($resultado_moodle['usuario_ya_existe'] ?? false) {
                 $moodle_user_id = $resultado_moodle['usuario_id'];
+                $username_real = $resultado_moodle['usuario']['username'] ?? $username_moodle;
                 $mensaje_moodle = "ya existe en Moodle con ID: " . $moodle_user_id;
             } else {
                 $mensaje_moodle = "pero hubo un error en Moodle: " . ($resultado_moodle['message'] ?? 'Desconocido');
             }
             
-            // INSERTAR EN BD
-            $query = "INSERT INTO docente (nombre, email, moodle_user_id) VALUES (:nombre, :email, :moodle_id)";
+            // INSERTAR EN BD CON EL USERNAME REAL
+            $query = "INSERT INTO docente (nombre, email, moodle_user_id, username_moodle) 
+                      VALUES (:nombre, :email, :moodle_id, :username_real)";
             $stmt = $db->prepare($query);
             $stmt->bindParam(':nombre', $nombre);
             $stmt->bindParam(':email', $email_generado);
             $stmt->bindParam(':moodle_id', $moodle_user_id);
+            $stmt->bindParam(':username_real', $username_real);
             
             if ($stmt->execute()) {
                 $docente_id = $db->lastInsertId();
-                $mensaje = "✅ Docente '$nombre' creado exitosamente " . $mensaje_moodle . " con email: $email_generado";
+                $mensaje = "✅ Docente '$nombre' creado exitosamente " . $mensaje_moodle . 
+                           "<br><strong>Username para login:</strong> <code>$username_real</code>" .
+                           "<br><strong>Password:</strong> <code>Docente2024!</code>" .
+                           "<br><strong>Email:</strong> <code>$email_generado</code>";
                 $tipo_mensaje = 'success';
             } else {
                 $mensaje = "❌ Error al crear el docente en BD";

@@ -120,6 +120,12 @@ $programas = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                                 <i class="fas fa-chalkboard-teacher fa-3x text-warning mb-3"></i>
                                                 <h5>Docentes</h5>
                                                 <a href="alta_docentes.php" class="btn btn-custom btn-sm">Gestionar</a>
+                                                <hr class="my-2">
+                                                <small>
+                                                    <a href="docentes_moodle.php" class="text-decoration-none">
+                                                        <i class="fas fa-check"></i> Ver en Moodle
+                                                    </a>
+                                                </small>
                                             </div>
                                         </div>
                                     </div>
@@ -142,6 +148,34 @@ $programas = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                         </div>
                                     </div>
                                 </div>
+
+                                <hr class="my-4">
+
+                                <h5 class="mt-4"><i class="fas fa-lock"></i> Herramientas de Login Moodle</h5>
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <div class="card border-success">
+                                            <div class="card-body">
+                                                <h6 class="card-title"><i class="fas fa-key"></i> Credenciales de Docentes</h6>
+                                                <p class="card-text small">Ver los usernames correctos para que los docentes inicien sesión en Moodle.</p>
+                                                <a href="ver_credenciales_docentes.php" class="btn btn-success btn-sm">
+                                                    <i class="fas fa-arrow-right"></i> Ver Credenciales
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="card border-info">
+                                            <div class="card-body">
+                                                <h6 class="card-title"><i class="fas fa-flask"></i> Probar Login</h6>
+                                                <p class="card-text small">Verifica que las credenciales funcionen correctamente en Moodle.</p>
+                                                <a href="test_login_moodle.php" class="btn btn-info btn-sm">
+                                                    <i class="fas fa-arrow-right"></i> Probar Login
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -158,6 +192,6 @@ $programas = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="js/gestion.js"></script>
+    <script src="js/gestion.js?v=<?php echo time(); ?>"></script>
 </body>
 </html>

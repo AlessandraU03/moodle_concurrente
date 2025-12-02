@@ -30,39 +30,31 @@ class ProgramaHelper {
     
     /**
      * Generar username para Moodle
-     * Formato: {nombre}.{apellido}
-     * Ejemplo: "Patricia Jiménez Ortiz" → "patricia.jimenez"
+     * NOTA: Moodle puede auto-generar el username final.
+     * Este username es una SUGERENCIA, no el definitivo.
+     * El username real se obtiene de la respuesta de Moodle.
+     * 
+     * Formato: {nombre}{apellido} (sin puntos, sin espacios)
+     * Ejemplo: "Patricia Jiménez Ortiz" → "patriciajimen"
      */
     public static function generarUsernameMoodle($nombre_completo) {
-        $partes = explode(' ', trim($nombre_completo));
+        $nombre_completo = trim($nombre_completo);
         
-        if (count($partes) >= 2) {
-            // Usar primer nombre y primer apellido
-            $nombre = strtolower($partes[0]);
-            $apellido = strtolower($partes[1]);
-        } else {
-            // Si solo hay una palabra, usarla completa
-            $nombre = strtolower($partes[0]);
-            $apellido = '';
-        }
+        // Remover acentos primero
+        $nombre_limpio = str_replace(
+            ['á', 'é', 'í', 'ó', 'ú', 'ñ'],
+            ['a', 'e', 'i', 'o', 'u', 'n'],
+            $nombre_completo
+        );
         
-        // Remover acentos
-        $nombre = str_replace(['á', 'é', 'í', 'ó', 'ú', 'ñ'], ['a', 'e', 'i', 'o', 'u', 'n'], $nombre);
-        $apellido = str_replace(['á', 'é', 'í', 'ó', 'ú', 'ñ'], ['a', 'e', 'i', 'o', 'u', 'n'], $apellido);
+        // Convertir a minúsculas
+        $nombre_limpio = strtolower($nombre_limpio);
         
-        // Remover caracteres especiales
-        $nombre = preg_replace('/[^a-z0-9]/', '', $nombre);
-        $apellido = preg_replace('/[^a-z0-9]/', '', $apellido);
+        // Remover espacios y caracteres especiales
+        $nombre_limpio = preg_replace('/[^a-z0-9]/', '', $nombre_limpio);
         
-        // Construir username
-        if (!empty($apellido)) {
-            $username = $nombre . '.' . $apellido;
-        } else {
-            $username = $nombre;
-        }
-        
-        // Limitar a 30 caracteres
-        return substr($username, 0, 30);
+        // Limitar a 12 caracteres para tener margen en auto-generación de Moodle
+        return substr($nombre_limpio, 0, 12);
     }
     
     /**

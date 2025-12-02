@@ -34,6 +34,10 @@ try {
     
     error_log("📥 Resultado: " . json_encode($resultado));
     
+    // Obtener URL de Moodle
+    $moodle_url = MoodleConfig::$moodle_url;
+    $course_url = null;
+    
     // Manejar error en API de Moodle
     if (isset($resultado['error'])) {
         error_log("❌ Error en API: " . $resultado['error']);
@@ -45,12 +49,18 @@ try {
             'details' => $resultado['result'] ?? null
         ]);
     } else {
+        // Si el curso existe, construir URL
+        if ($resultado['existe'] && isset($resultado['course_id'])) {
+            $course_url = $moodle_url . '/course/view.php?id=' . $resultado['course_id'];
+        }
+        
         // Respuesta exitosa
         ob_end_clean();
         echo json_encode([
             'success' => true,
             'existe' => $resultado['existe'],
             'course_id' => $resultado['course_id'] ?? null,
+            'course_url' => $course_url,
             'curso' => $resultado['curso'] ?? null
         ]);
     }

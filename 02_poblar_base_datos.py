@@ -6,7 +6,7 @@ import re
 config = {
     'host': 'localhost',
     'user': 'root',
-    'password': 'lagartija',  # CAMBIA ESTO
+    'password': 'lagartija',
     'database': 'gestion_academica'
 }
 

@@ -138,8 +138,12 @@ class MoodleController {
         ];
     }
     
-    public function verificarUsuarioExiste($username) {
-        error_log("🔍 VERIFICAR USUARIO: $username");
+    /**
+     * Verificar si un usuario existe en Moodle
+     * Intenta múltiples estrategias de búsqueda
+     */
+    public function verificarUsuarioExiste($username, $email_alternativo = null) {
+        error_log("🔍 VERIFICAR USUARIO: $username (email_alternativo: $email_alternativo)");
         
         // Búsqueda 1: Por username exacto
         $result = MoodleConfig::callMoodleAPI('core_user_get_users', [
@@ -174,24 +178,13 @@ class MoodleController {
             ];
         }
         
-        // Búsqueda 2: Si no encontró, buscar por email con dominios posibles
-        error_log("🔄 Reintentando búsqueda por email: $username");
-        
-        $dominios_posibles = [
-            '@docentes.software.edu.mx',
-            '@ejemplo.edu',
-            '@docentes.edu',
-            '@institution.edu',
-            '@localhost'
-        ];
-        
-        foreach ($dominios_posibles as $dominio) {
-            $email = strtolower($username) . $dominio;
-            error_log("   → Intentando email: $email");
+        // Búsqueda 2: Si se proporciona email alternativo (email real de la BD), buscar por ese
+        if (!empty($email_alternativo)) {
+            error_log("🔄 Búsqueda 2: Por email alternativo: $email_alternativo");
             
             $result2 = MoodleConfig::callMoodleAPI('core_user_get_users', [
                 'criteria[0][key]' => 'email',
-                'criteria[0][value]' => $email
+                'criteria[0][value]' => $email_alternativo
             ]);
             
             if (isset($result2['users']) && is_array($result2['users']) && count($result2['users']) > 0) {
@@ -202,9 +195,32 @@ class MoodleController {
                     'usuario' => $usuario,
                     'user_id' => $usuario['id'],
                     'success' => true,
-                    'metodo' => 'email'
+                    'metodo' => 'email_alternativo'
                 ];
             }
+        }
+        
+        // Búsqueda 3: SIMPLIFICADA - Solo probar con dominio principal
+        error_log("🔄 Búsqueda 3: Por email con dominio principal");
+        
+        $email_principal = strtolower($username) . '@alumnos.edu.mx';
+        error_log("   → Intentando email: $email_principal");
+        
+        $result3 = MoodleConfig::callMoodleAPI('core_user_get_users', [
+            'criteria[0][key]' => 'email',
+            'criteria[0][value]' => $email_principal
+        ]);
+        
+        if (isset($result3['users']) && is_array($result3['users']) && count($result3['users']) > 0) {
+            $usuario = $result3['users'][0];
+            error_log("✅ USUARIO ENCONTRADO POR EMAIL: ID={$usuario['id']}, email={$usuario['email']}");
+            return [
+                'existe' => true,
+                'usuario' => $usuario,
+                'user_id' => $usuario['id'],
+                'success' => true,
+                'metodo' => 'email_dominio'
+            ];
         }
         
         // Si llegó aquí, el usuario no existe
@@ -335,10 +351,14 @@ class MoodleController {
         
         if (isset($result[0]['id'])) {
             $this->debug_log[] = "✅ Usuario creado exitosamente con ID: " . $result[0]['id'];
-            error_log("✅ Usuario creado: " . $result[0]['id']);
+            // 🔥 CAPTURAR EL USERNAME REAL QUE MOODLE DEVUELVE (puede ser diferente al enviado)
+            $username_real = $result[0]['username'] ?? $datos['username'];
+            $this->debug_log[] = "📝 Username generado por Moodle: $username_real";
+            error_log("✅ Usuario creado: " . $result[0]['id'] . " | Username real: $username_real");
             return [
                 'success' => true,
                 'usuario_id' => $result[0]['id'],
+                'username_real' => $username_real,  // ← NUEVO: Username real de Moodle
                 'usuario' => $result[0],
                 'debug_log' => $this->debug_log
             ];
@@ -361,6 +381,13 @@ class MoodleController {
         ];
         
         $result = MoodleConfig::callMoodleAPI('enrol_manual_enrol_users', $params);
+        
+        // Si el error es solo de mensajería ("Message was not sent"), ignorarlo
+        // ya que el usuario sí fue matriculado
+        if (isset($result['error']) && strpos($result['error'], 'Message was not sent') !== false) {
+            error_log("⚠️ Advertencia de mensajería en Moodle (ignorada): " . $result['error']);
+            return ['success' => true];
+        }
         
         if (isset($result['error'])) {
             return [
